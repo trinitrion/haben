@@ -279,5 +279,41 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
         [...vorher.einnahmen, ...vorher.ausgaben].map((l) => [l.key, l.amount]),
       );
     }, 60_000);
+
+    it(`von Hand gebuchte AfA zählt neben einer noch nicht gebuchten Anlage (${kontenrahmen})`, async () => {
+      await reset("soll", kontenrahmen);
+      await assets.createAsset(actor, {
+        name: "Drehbank",
+        kind: "sonstiges",
+        method: "linear",
+        acquisitionDate: "2025-01-10",
+        cost: 1_200_000,
+        usefulLifeMonths: 120,
+        openingDate: null,
+        openingBookValue: null,
+        disposalDate: null,
+        note: "",
+      });
+      const afa = async () => (await reports.euerForYear(2025)).ausgaben.find((l) => l.key === "afa")?.amount;
+      expect(await afa()).toBe(120_000);
+      const { withActor } = await import("../../db/actor.ts");
+      const ledger = await import("../buchhaltung/ledger.ts");
+      // Im Formular gesperrt (Nebenbuch Anlagen), aber etwa aus der Vorbuchhaltung übernommen
+      await withActor(actor, async (tx) =>
+        ledger.post(tx, await ledger.openBooks(tx), {
+          date: "2025-05-20",
+          description: "AfA Altgerät",
+          sourceType: "manuell",
+          sourceId: crypto.randomUUID(),
+          lines: [
+            { account: kontenrahmen === "SKR03" ? "4830" : "6220", debit: 12_300, credit: 0, taxCode: null },
+            { account: kontenrahmen === "SKR03" ? "1890" : "2180", debit: 0, credit: 12_300, taxCode: null },
+          ],
+        }),
+      );
+      expect(await afa()).toBe(132_300);
+      await assets.bookDepreciation(actor, 2025, "2025-12-15");
+      expect(await afa()).toBe(132_300);
+    }, 60_000);
   }
 });
