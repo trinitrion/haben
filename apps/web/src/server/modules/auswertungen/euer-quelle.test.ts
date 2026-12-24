@@ -280,7 +280,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
       );
     }, 60_000);
 
-    it(`von Hand gebuchte AfA zählt neben einer noch nicht gebuchten Anlage (${kontenrahmen})`, async () => {
+    it(`AfA ohne Anlage aus einem Import zählt neben einer noch nicht gebuchten Anlage (${kontenrahmen})`, async () => {
       await reset("soll", kontenrahmen);
       await assets.createAsset(actor, {
         name: "Drehbank",
@@ -298,16 +298,16 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
       expect(await afa()).toBe(120_000);
       const { withActor } = await import("../../db/actor.ts");
       const ledger = await import("../buchhaltung/ledger.ts");
-      // Im Formular gesperrt (Nebenbuch Anlagen), aber etwa aus der Vorbuchhaltung übernommen
+      // Von Hand sperrt das Nebenbuch Anlagen die AfA-Konten; der Import aus der Vorbuchhaltung bucht darauf
       await withActor(actor, async (tx) =>
         ledger.post(tx, await ledger.openBooks(tx), {
           date: "2025-05-20",
           description: "AfA Altgerät",
-          sourceType: "manuell",
+          sourceType: "import",
           sourceId: crypto.randomUUID(),
           lines: [
             { account: kontenrahmen === "SKR03" ? "4830" : "6220", debit: 12_300, credit: 0, taxCode: null },
-            { account: kontenrahmen === "SKR03" ? "1890" : "2180", debit: 0, credit: 12_300, taxCode: null },
+            { account: kontenrahmen === "SKR03" ? "0490" : "0690", debit: 0, credit: 12_300, taxCode: null },
           ],
         }),
       );
