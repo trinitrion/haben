@@ -32,20 +32,31 @@ export interface PlanWertMitHerkunft extends PlanWert {
   herkuenfte: PlanHerkunft[];
 }
 
-/** Der geltende Betrag je Kostenart und Monat: von Hand, sonst die Summe der übrigen Herkünfte */
-export function planWerte(zeilen: readonly PlanZeile[], monate: readonly string[]): PlanWertMitHerkunft[] {
+/** Was je Kostenart und Monat gilt, je mit seiner Planzeile: der Betrag von Hand, sonst die übrigen Herkünfte */
+export function planTeile(
+  zeilen: readonly PlanZeile[],
+  monate: readonly string[],
+): { kostenart: PlanKostenart; monat: string; teile: { zeile: PlanZeile; betrag: Cents }[] }[] {
   const zaehlende = zeilen.filter((zeile) => zeile.ausgenommen === null);
   return [...new Set(zaehlende.map((zeile) => zeile.kostenart))].flatMap((kostenart) =>
     monate.flatMap((monat, i) => {
       const teile = zaehlende.flatMap((zeile) => {
         const betrag = zeile.betraege[i];
-        return zeile.kostenart === kostenart && betrag != null ? [{ herkunft: zeile.herkunft, betrag }] : [];
+        return zeile.kostenart === kostenart && betrag != null ? [{ zeile, betrag }] : [];
       });
-      const vonHand = teile.filter((teil) => teil.herkunft === "hand");
+      const vonHand = teile.filter((teil) => teil.zeile.herkunft === "hand");
       const geltende = vonHand.length > 0 ? vonHand : teile;
-      if (geltende.length === 0) return [];
-      const betrag = geltende.reduce((summe, teil) => summe + teil.betrag, 0);
-      return [{ kostenart, monat, betrag, herkuenfte: [...new Set(geltende.map((teil) => teil.herkunft))] }];
+      return geltende.length > 0 ? [{ kostenart, monat, teile: geltende }] : [];
     }),
   );
+}
+
+/** Der geltende Betrag je Kostenart und Monat: von Hand, sonst die Summe der übrigen Herkünfte */
+export function planWerte(zeilen: readonly PlanZeile[], monate: readonly string[]): PlanWertMitHerkunft[] {
+  return planTeile(zeilen, monate).map(({ kostenart, monat, teile }) => ({
+    kostenart,
+    monat,
+    betrag: teile.reduce((summe, teil) => summe + teil.betrag, 0),
+    herkuenfte: [...new Set(teile.map((teil) => teil.zeile.herkunft))],
+  }));
 }
