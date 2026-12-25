@@ -195,6 +195,7 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
   { unter: "/auswertungen", to: "/auswertungen/kunden", label: "Kunden", keywords: "Umsatz je Kunde" },
   { unter: "/auswertungen", to: "/auswertungen/liquiditaet", label: "Liquidität", keywords: "Liquiditätsvorschau Kontostand Mindestbestand Szenario" },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
+  { unter: "/auswertungen", to: "/auswertungen/planung", label: "Planung", keywords: "Plan Jahresplan Budget Soll-Ist" },
 ];
 
 /** Navigation der Steuerberatung: nur lesen */

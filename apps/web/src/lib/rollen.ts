@@ -44,6 +44,7 @@ const STEUERBERATUNG_SEITEN = [
   /^\/auswertungen\/kunden$/,
   /^\/auswertungen\/liquiditaet$/,
   /^\/auswertungen\/vertraege$/,
+  /^\/auswertungen\/planung$/,
   /^\/buchungen$/,
   /^\/konten$/,
   /^\/konten\/\d{4,8}$/,

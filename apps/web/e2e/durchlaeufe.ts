@@ -258,6 +258,7 @@ export const MIT_DATEN_DATEIEN = [
   "listen-zeitraum.spec.ts",
   "markenprofile.spec.ts",
   "nav-einfahrbar.spec.ts",
+  "planung.spec.ts",
   "platzhalter.spec.ts",
   "rechtsform.spec.ts",
   "seiten.spec.ts",

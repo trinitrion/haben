@@ -73,6 +73,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["auswertungen", "/auswertungen"],
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
+    ["planung", "/auswertungen/planung"],
     ["vertraege", "/auswertungen/vertraege"],
     ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
@@ -398,6 +399,7 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
     `/konten/1200?jahr=${YEAR}`,
     `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`,
     "/auswertungen/liquiditaet?horizont=12m",
+    "/auswertungen/planung",
     "/auswertungen/vertraege",
     "/einstellungen?bereich=rechnungen",
   ];
