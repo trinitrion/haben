@@ -35,13 +35,13 @@ export type PlanErgebniszeile = (typeof ERGEBNIS_OHNE_UST)["key"];
 
 const BWA_PLAN_FORM43 = "Umsatz- und Vorsteuer sind nicht geplant („–“). Mit dem Plan vergleichbar ist deshalb das Ergebnis ohne Umsatzsteuer.";
 
-const PLAN_RICHTUNG =
-  "Über Plan ist bei Erlösen, Erträgen, Leistungen und Ergebnissen besser, bei Kosten, Aufwand und Steuern schlechter; unter Plan ist es umgekehrt.";
+const planRegel = (besser: string) => `Über Plan ist bei ${besser} besser, bei Kosten, Aufwand und Steuern schlechter; unter Plan ist es umgekehrt.`;
 
 /** Steht mit Plan neben der Erläuterung der Form: wann eine Abweichung besser ist, denn in der Spalte sagt das nur die Farbe */
 export const BWA_PLAN_ERKLAERUNG: Record<BwaForm, string> = {
-  form43: `${BWA_PLAN_FORM43} ${PLAN_RICHTUNG}`,
-  form01: `${PLAN_RICHTUNG} Verrechnete kalkulatorische Kosten zählen dabei wie Erträge.`,
+  // Ohne „Leistungen“: In Form 43 heißt nur die Kostenzeile „Fremdleistungen“ so
+  form43: `${BWA_PLAN_FORM43} ${planRegel("Erlösen, Erträgen und Ergebnissen")}`,
+  form01: `${planRegel("Erlösen, Erträgen, Leistungen und Ergebnissen")} Verrechnete kalkulatorische Kosten zählen dabei wie Erträge.`,
 };
 
 /** Die Zeilen der Form im Vergleich mit dem Plan */
