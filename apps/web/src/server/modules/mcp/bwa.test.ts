@@ -277,6 +277,13 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(a.planHerkunft).toEqual([{ herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300 }]);
     });
 
+    it("erklaerung sagt mit Plan, wann über Plan besser ist; ohne Plan für das Jahr und mit dem Vorjahr nicht", async () => {
+      const regel = /Form 43.*Über Plan ist bei Erlösen, Erträgen und Ergebnissen besser, bei Kosten.* schlechter; unter Plan ist es umgekehrt\./;
+      expect(await bwa({ zeitraum: "2026-10", vergleich: "plan" })).toMatchObject({ erklaerung: expect.stringMatching(regel) });
+      for (const args of [{ zeitraum: "2025-10", vergleich: "plan" }, { zeitraum: "2026-10" }])
+        expect(await bwa(args)).toMatchObject({ erklaerung: expect.not.stringContaining("Über Plan") });
+    });
+
     it("mit ausdrücklich geplanter 0: die manuelle Herkunft bleibt in planHerkunft sichtbar", async () => {
       const [p] = await sql`select id from business_plans where fiscal_year = 2026`;
       await sql`insert into business_plan_values (plan_id, cost_type, source, label, amounts)
@@ -496,6 +503,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(zeile(a, "umsatzerloese")).toMatchObject({ betrag: 2000, vergleich: 1500, zumPlan: "Über Plan", nochOffenImJahr: 15_500 });
       expect(zeile(a, "vorlaeufigesErgebnis")).toMatchObject({ betrag: 1600, vergleich: 1200 });
       expect(a.planHerkunft).toEqual([{ herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 1500 }]);
+      expect(a).toMatchObject({ erklaerung: expect.stringMatching(/Über Plan ist .* besser.*Verrechnete kalkulatorische Kosten zählen dabei wie Erträge\./) });
     });
 
     it("Oktober 2026 mit dem Vorjahr: periodengerecht ohne Umsatz- und Vorsteuer, von Hand gerechnet", async () => {

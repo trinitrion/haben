@@ -42,6 +42,11 @@ describe("BwaTabelle mit Plan", () => {
     expect(tabelle([], { vergleichArt: "vorjahr" })).not.toContain("Über Plan");
   });
 
+  it("ohne den Satz zum Plan, wenn der gewählte Vergleich mit dem Plan entfällt", () => {
+    for (const kapitalgesellschaft of [false, true])
+      expect(tabelle([], { kapitalgesellschaft, vergleich: null, vergleichKumuliert: null })).not.toContain("Über Plan");
+  });
+
   it("„Im Plan“ bleibt neutral, weder besser noch schlechter", () => {
     const html = tabelle([zeile("raum", 10_000, { richtung: { text: "Im Plan", bewertung: null }, offen: 70_000 })]);
     expect(html).toMatch(/class="status status-neutral".*Im Plan/);
