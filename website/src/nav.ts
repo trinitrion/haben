@@ -151,7 +151,7 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           {
-            label: "Lexoffice",
+            label: "Lexware Office",
             collapsed: true,
             items: [
               ["lexoffice", "Überblick"],
@@ -200,6 +200,7 @@ export const nav: Nav = [
           ["csv-import-datev", "Kontakte aus DATEV"],
           ["csv-import-artikel", "Artikel"],
           ["csv-import-anlagen", "Anlagen"],
+          ["csv-import-fahrten", "Fahrten"],
         ],
       },
       ["belegimport", "JSON-Eingang für Umzüge"],
@@ -475,6 +476,7 @@ export const nav: Nav = [
           ["bank-skonto", "Skonto und Restbeträge"],
           ["bank-vorschlaege", "Vorschläge"],
           ["bank-vorschlaege-ohne-rechnung", "Ohne Rechnung"],
+          ["bank-buchungsregeln", "Buchungsregeln"],
           ["bank-automatik", "Automatisch zuordnen"],
           ["bank-dauerbelege", "Dauerbelege und Abos"],
           ["bank-lastschriften", "Lastschriften"],

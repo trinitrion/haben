@@ -1,8 +1,8 @@
 ---
 title: "Lexware Office: Steuerarten im Abgleich"
 description: >-
-  Wie Haben bei Lexware Office einordnet: Privates und Gesellschafter bei GmbH und UG, Steuerarten,
-  Eingangsbelege nach § 13b und EU-Erwerbe.
+  Wie Haben bei Lexware Office einordnet: Privates bei GmbH und UG, Steuerarten, Abschlagsrechnungen,
+  § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
 ---
 
 # Abgleich bei Lexware Office
@@ -43,7 +43,22 @@ Die Steuerart einer Rechnung kommt aus Lexware Office, auch für schon abgerufen
 
 Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab.
 
-Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weichen die Kennzahlen der Ausgaben ab, etwa Kz 66. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+
+## Abschlagsrechnungen
+
+Abschlagsrechnungen zählen in der Umsatzsteuer je Monat auch bei Soll-Versteuerung erst mit der Zahlung, bei einer Teilzahlung anteilig ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Kz 21, 41, 45 und 60 zählen weiter im Monat der Rechnung.
+
+Hier kann ein Monat abweichen:
+
+- **Schlussrechnung:** Sie zählt nur mit dem Rest, denn Lexware Office zieht [vollständig bezahlte Abschläge](https://help.lexware.de/de-form/articles/661465-eine-schlussrechnung-in-lexware-office-erstellen-und-abschlage-verrechnen) ab. Hast du neben einem nur teilweise bezahlten Abschlag die ganze Leistung abgerechnet, zählt die Teilzahlung doppelt; prüfe diesen Monat.
+- **Abschlag nach der Leistung:** Hast du mit einer Abschlagsrechnung eine schon erbrachte Teilleistung abgerechnet, entsteht die Steuer bei Soll mit der Leistung. Haben erkennt das nicht.
+- **Bezahlt, aber ohne Zahlungen im Abruf:** Der Abschlag zählt bei Soll nach dem Belegdatum.
+- **Gutschrift zu einem bezahlten Abschlag:** Die Steuer mindert sich erst [mit der Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) ([§ 17 Abs. 2 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Zu dieser Gutschrift liefert Lexware Office [keine Zahlung](https://developers.lexware.io/docs/), sie zählt bei Soll nach dem Belegdatum.
+- **Mit einer Gutschrift verrechnet:** Abschlag und Gutschrift zählen nicht, soweit kein Geld kam. Erkennt Haben nicht, dass beide zusammengehören, etwa bei einer Sicherung aus der Web-Oberfläche, zählen bei Soll beide nach dem Belegdatum.
+- **Steuerfreie Umsätze (Kz 41, 43, „Steuerfrei“):** In der Voranmeldung stehen sie [erst mit der Leistung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60), im Abgleich zählt der Abschlag mit der Zahlung, in Kz 41 mit der Rechnung.
+
+In den Summen des Jahres steht jede Abschlagsrechnung nach Belegdatum, auch eine unbezahlte.
 
 ## Eingangsbelege nach § 13b und EU-Erwerbe
 
@@ -66,3 +81,7 @@ Dasselbe gilt für Kategorien, die nicht in der Tabelle stehen, die eine Sicheru
 Haben ordnet beim Anzeigen ein; schon hochgeladene oder abgerufene Belege brauchst du nicht neu zu holen.
 
 Hast du einen solchen Beleg bis Version 0.19.1 als [offenen Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen) übernommen, bleibt er in Haben falsch in Netto und Vorsteuer aufgeteilt; der Zahlbetrag stimmt.
+
+## Einfuhrumsatzsteuer
+
+Positionen mit der Kategorie „Einfuhrumsatzsteuer“ zählen mit ihrem Betrag in [Kz 62](https://help.lexware.de/de-form/articles/548036), auch auf einem Beleg mit anderen Positionen. Maßgeblich ist das Belegdatum, auch bei Ist-Versteuerung; Gutschriften mindern Kz 62. In den Summen des Jahres steht der Betrag bei „Ausgaben netto“, nicht bei „Vorsteuer“.

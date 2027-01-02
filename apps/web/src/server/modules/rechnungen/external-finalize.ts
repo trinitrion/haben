@@ -1,3 +1,5 @@
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
+import { datumsstand } from "../buchhaltung/index.ts";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
@@ -5,6 +7,7 @@ import { mitVersandsperre } from "../elster/index.ts";
 import { graphSizeProblem, loadMailSettings } from "../mail/index.ts";
 import { listDraftAttachments } from "./attachments.ts";
 import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
+import { ruecknahmeVon, UEBERNAHME_ZURUECKGENOMMEN } from "./fremdrechnung-ruecknahme.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
@@ -103,6 +106,8 @@ async function draftProblem(invoice: Invoice, { senden, anhaenge = false, auchUn
   }
   const issues = await finalizeIssues(invoice.id);
   if (issues.length > 0) return refused("unprocessable", `Noch nicht bereit: ${issues.join(", ")}.`, issues);
+  const frage = datumsfrage(invoice.issueDate, await datumsstand());
+  if (frage) return refused("unprocessable", `${frage} Prüfe den Entwurf und schreibe ihn in Haben fest.`);
   const problem = senden ? await mailProblem(invoice, anhaenge) : null;
   return problem ? refused("unprocessable", `${problem} Nichts festgeschrieben.`) : null;
 }
@@ -169,6 +174,7 @@ async function attempt(actor: string, id: string, optionen: Optionen, versuch: n
     if (senden && storniert(found.correctedBy)) {
       return refused("unprocessable", "Die Rechnung ist storniert. Über die API werden keine stornierten Rechnungen versendet.");
     }
+    if (senden && (await ruecknahmeVon(id))) return refused("unprocessable", UEBERNAHME_ZURUECKGENOMMEN);
     return { ok: true, invoice, finalized: false, versand: senden ? await sendOnce(actor, id, anhaenge) : { status: "nicht_verlangt" } };
   }
   const problem = await draftProblem(invoice, optionen);

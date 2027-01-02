@@ -489,7 +489,8 @@ test("Bankabgleich: eine inzwischen im zweiten Tab erfolgte Zuordnung meldet die
     await aufrufe.fertig();
     await page.unrouteAll({ behavior: "wait" });
   }
-  const meldung = page.getByRole("alert").filter({ hasText: "Ein Umsatz dieses Kontos ist noch zugeordnet." });
+  const sperrgrund = /250,00\s€.*Kunde der Zweitfirma.*noch zugeordnet/;
+  const meldung = page.getByRole("alert").filter({ hasText: sperrgrund });
   await expect(meldung).toBeVisible();
   await expect(konten).toHaveCount(2);
   expect(await sql`select count(*)::int as n from bank_accounts where excluded_at is not null`).toEqual([{ n: 0 }]);
@@ -497,7 +498,7 @@ test("Bankabgleich: eine inzwischen im zweiten Tab erfolgte Zuordnung meldet die
   // Die Seite kennt die Sperre jetzt: Der nächste Versuch nennt sie gleich, ohne Rückfrage
   await ausschliessenWaehlen();
   await expect(meldung).toHaveCount(0);
-  await expect(page.getByText("Ein Umsatz dieses Kontos ist noch zugeordnet.")).toBeVisible();
+  await expect(page.getByText(sperrgrund)).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
   // Nach dem Aufheben geht der Ausschluss wieder
@@ -520,11 +521,12 @@ test("Bankabgleich: eine inzwischen im zweiten Tab erfolgte Zuordnung meldet die
 });
 
 test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufnehmen; mit offenem Umsatz geht es nicht (#2899)", async () => {
+  const name = "GeschäftskontoMusterstadtHauptgeschäftsstelleZahlungseingänge";
   const OFFEN = "DE12 1203 0000 1234 5678 90";
   // Ein Konto ohne Umsätze, wie nach dem letzten zugeordneten Umsatz: nichts mehr offen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
-    await tx`insert into bank_accounts (name, iban) values ('Zweitkonto alt', 'DE02120300000000202051')`;
+    await tx`insert into bank_accounts (name, iban) values (${name}, 'DE02120300000000202051')`;
   });
   await go("/einstellungen?bereich=bank");
   const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
@@ -544,30 +546,44 @@ test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufne
   await expect(dialog).toHaveCount(0);
 
   // Abbrechen ändert nichts, bestätigen nimmt das Konto aus den laufenden
-  await stilllegen("Zweitkonto alt");
+  await stilllegen(name);
   await expect(dialog).toContainText("Gelöscht wird nichts");
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await fokusAuf(page, konten.filter({ hasText: "Zweitkonto alt" }).getByRole("button", { name: /^Weitere Aktionen für / }));
+  await fokusAuf(page, konten.filter({ hasText: name }).getByRole("button", { name: /^Weitere Aktionen für / }));
   await expect(konten).toHaveCount(3);
-  await stilllegen("Zweitkonto alt");
+  await stilllegen(name);
   await dialog.getByRole("button", { name: "Konto stilllegen", exact: true }).click();
   await expect(konten).toHaveCount(2);
   // Mit der Zeile verschwindet ⋯, der Fokus geht auf die Meldung
-  await fokusAuf(page, page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“." }));
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: `„${name}“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“.` }));
   const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
-  await expect(liste).toContainText("Zweitkonto alt");
+  await expect(liste).toContainText(name);
   await expect(liste).toContainText("stillgelegt seit");
 
-  // Auf der Bankseite bleibt es als Karte wählbar, ohne Status
-  await go("/bank");
-  await expect(page.getByRole("link", { name: /Zweitkonto alt/ }).first()).toContainText("Stillgelegt seit");
+  // Auch ein langer Kontoname ohne Leerzeichen passt in den aufgeklappten Bereich und in den Bankkopf (#4469).
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const ueberbreite = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect.soft(await ueberbreite()).toBeLessThanOrEqual(0);
+
+  // Der Link öffnet auch die bereits zugeordneten Umsätze (#4469)
+  await liste.getByRole("link", { name: `Umsätze von ${name}` }).click();
+  await expect(page).toHaveURL(/filter=alle/);
+  await expect(page.getByText(`${name} · Stillgelegt seit`)).toBeVisible();
+  expect.soft(await ueberbreite()).toBeLessThanOrEqual(0);
+  await page.setViewportSize(vorher);
+  const kacheln = page.getByRole("navigation", { name: "Konten" });
+  await expect(kacheln.getByRole("link", { name })).toHaveCount(0);
+  await expect(kacheln.getByRole("link", { name: /Alle Konten/ })).toBeVisible();
 
   await go("/einstellungen?bereich=bank");
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
-  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  await liste.getByRole("button", { name: `${name} wieder aufnehmen` }).click();
   await expect(konten).toHaveCount(3);
   await expect(liste).toHaveCount(0);
+  await go("/bank");
+  await expect(kacheln.getByRole("link", { name })).toBeVisible();
   // Die Tests danach zählen die Konten: das leere Konto wieder entfernen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -751,6 +767,24 @@ test("Navigation: die Verbindungen stehen unter Einstellungen › Bank, alte Lin
   // Die geführte Einrichtung zählt zur Bank
   await go("/bank/verbinden/stripe");
   await expect(bank).toHaveAttribute("aria-current", "page");
+});
+
+test("Bank: PayPal schon vor dem ersten Import als Privatkonto anlegen (#4468)", async () => {
+  await go("/bank");
+  const konto = await zahlungsdienstleisterKontoSchritt(page, "PayPal");
+  const zweck = konto.getByRole("group", { name: "Zweck" });
+  const sachkonto = konto.getByLabel("Sachkonto", { exact: true });
+  await expect(zweck.getByRole("radio", { name: "Zahlungsdienstleister" })).toBeChecked();
+  await sachkonto.selectOption({ index: 1 });
+  await zweck.getByRole("radio", { name: "Privatkonto" }).check();
+  await expect(sachkonto).toHaveCount(0);
+  await konto.getByLabel("Name", { exact: true }).fill("PayPal privat");
+  await konto.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Nur Konto anlegen, Datei später" }).click();
+  await expect(page.getByText("Konto „PayPal privat“ angelegt.")).toBeVisible();
+  expect(await sql`select purpose, ledger_index, bank_ledger_index from bank_accounts where name = 'PayPal privat'`).toEqual([
+    { purpose: "privat", ledger_index: null, bank_ledger_index: null },
+  ]);
 });
 
 test("Abgeschlossenes Jahr mit gebuchter Steuerrückstellung: Angaben gesperrt, ohne Knopf, ein Satz nennt den Grund (#2119)", async () => {

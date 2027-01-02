@@ -17,7 +17,9 @@ Ebenso ersetzt du eine Kreditkarte nach einem [Import mit falschem Vorzeichen](b
 
 Das geht nur, **solange kein Umsatz des Kontos zugeordnet, verrechnet oder ausgebucht ist und es keinen [Kontoauszug](bank-kontoauszuege.md) im Entwurf oder festgeschrieben und nicht storniert hat**.
 
-Hast du schon gebucht, hebst du zuerst alle Zuordnungen, Verrechnungen und Ausbuchungen auf. Ein Konto mit einem [Storno eines Umsatzes von Hand](bank-von-hand.md#stornieren) lässt sich nicht ausschließen, denn dessen Verrechnung bleibt. Ruft Haben die Umsätze eines Zahlungsdienstleisters oder Stores über eine Verbindung ab, entfernst du diese zuerst (außer bei Amazon).
+Hast du schon gebucht, hebst du zuerst alle [Zuordnungen](bank-aufheben.md), Verrechnungen und Ausbuchungen auf. Die Meldung beim Ausschließen nennt einen Umsatz, der noch im Weg steht. Ist die Liste **Zugeordnet** leer, schau unter **Offen** nach. Dort stehen auch teilweise zugeordnete Umsätze.
+
+Ein Konto mit einem [Storno eines Umsatzes von Hand](bank-von-hand.md#stornieren) lässt sich nicht ausschließen, denn dessen Verrechnung bleibt. Ruft Haben die Umsätze eines Zahlungsdienstleisters oder Stores über eine Verbindung ab, entfernst du diese zuerst (außer bei Amazon).
 
 Ein ausgeschlossenes Konto:
 
@@ -38,7 +40,7 @@ Das geht, **sobald kein Umsatz des Kontos mehr offen ist**. Der letzte Tag liegt
 
 Ein stillgelegtes Konto:
 
-- behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte-jahresarchiv.md#jahresexport); unter **Bank** bleibt seine Kachel wählbar, und der Seitenkopf nennt „Stillgelegt seit …“;
+- behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte-jahresarchiv.md#jahresexport); seine Kachel unter **Bank** entfällt. Über **Einstellungen › Bank › Stillgelegte Konten › Umsätze von …** öffnest du die Umsatzliste dieses Kontos mit dem Filter **Alle**;
 - steht unter **Einstellungen › Bank** nicht mehr bei den laufenden Konten und zeigt keinen Status wie „Veraltet“ oder „Abgelaufen“; hat seine Verbindung kein laufendes Konto mehr, bleibt sie dort als Zeile „… · Konto stillgelegt“ zum Trennen stehen;
 - wird bei jedem Abruf übersprungen, auch bei „Jetzt abrufen“ und „Alle abrufen“; die Verbindung selbst läuft für die anderen Konten weiter. Eine neue [Verbindung eines Zahlungsdienstleisters](bank-verbindungen-api.md#welches-konto-eine-verbindung-füllt) nimmt es nicht als Konto;
 - nimmt eine Datei noch an, etwa den letzten Kontoauszug: Umsätze bis zum letzten Tag importiert Haben, spätere lässt es aus und nennt sie in der Meldung. Von Hand trägst du ebenfalls nur Umsätze bis zum letzten Tag ein;

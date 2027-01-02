@@ -8,13 +8,14 @@ import { MAX_INVOICE_ATTACHMENTS } from "./attachment-limit.ts";
 import { dunningFilename } from "./dunning.ts";
 import { attachmentsForMail, listDraftAttachments, listInvoiceAttachments } from "./attachments.ts";
 import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachments.ts";
-import { withCurrentBuyer } from "./invoice-document.ts";
+import { mahnanschrift, mahnMail } from "./mahnanschrift.ts";
 import { copyAddress, MailError, mitSignatur, send, signaturText } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { type BelegVersand, belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { documentGross, dunningValues, invoiceValues, quoteValues } from "./mail-werte.ts";
 import { quoteReminderProblemOf } from "./quote-reminder.ts";
 import { replacedByNumber } from "./quote-revision.ts";
+import { ruecknahmeVon, UEBERNAHME_ZURUECKGENOMMEN } from "./fremdrechnung-ruecknahme.ts";
 import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
@@ -105,6 +106,7 @@ export async function loadInvoice(id: string) {
   const [invoice] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
   if (!invoice) throw new MailError("Rechnung nicht gefunden.");
   if (invoice.status !== "final" || !invoice.number) throw new MailError("Nur festgeschriebene Rechnungen lassen sich versenden.");
+  if (await ruecknahmeVon(id)) throw new MailError(UEBERNAHME_ZURUECKGENOMMEN);
   return { ...invoice, number: invoice.number };
 }
 
@@ -185,12 +187,12 @@ export async function sendInvoiceMailWithTemplate(actor: string, invoiceId: stri
   return sendInvoiceMail(actor, invoiceId, { to, subject, body, attachmentIds: anhaenge ? (await listDraftAttachments(invoiceId)).map((a) => a.id) : [] });
 }
 
-async function loadDunning(id: string) {
+async function loadDunning(id: string, to?: string) {
   const [dunning] = await db.select().from(schema.dunnings).where(eq(schema.dunnings.id, id));
   if (!dunning) throw new MailError("Mahnung nicht gefunden.");
   const invoice = await loadInvoice(dunning.invoiceId);
   // Die Mahnung ist ein neuer Brief: `{kunde}` nennt denselben Namen wie ihr PDF
-  return { dunning, invoice: invoice.buyer ? { ...invoice, buyer: await withCurrentBuyer(db, invoice.buyer, invoice.contactId) } : invoice };
+  return { dunning, invoice: { ...invoice, buyer: await mahnanschrift(db, invoice, to) } };
 }
 
 export async function dunningMailDraft(dunningId: string, senderName = "") {
@@ -200,7 +202,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
   const values = dunningValues(dunning, invoice, versand.company.zahlungslink, await gemahnteFaelligkeit(dunning, invoice));
   const kind: MailTemplateKind = `mahnung-${dunning.level as DunningLevel}`;
   const templates = mailChoices(versand, kind, "de", values, senderName, invoice.documentType);
-  const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
+  const empfaenger = await mahnMail(invoice);
   return {
     to: empfaenger.to,
     empfaengerQuelle: empfaenger.quelle,
@@ -218,7 +220,7 @@ export async function dunningMailDraft(dunningId: string, senderName = "") {
 
 export async function sendDunningMail(actor: string, dunningId: string, input: OutgoingMail, today = serverToday()) {
   const mail = outgoingMailSchema.parse(input);
-  const { dunning, invoice } = await loadDunning(dunningId);
+  const { dunning, invoice } = await loadDunning(dunningId, mail.to);
   // Eine frühere Mahnung erneut zu senden, mahnt auch
   await assertNotHeld(invoice, today);
   const { settings, company, marke, signatur } = await belegVersand(invoice);
@@ -346,6 +348,8 @@ export async function mailsForQuote(quoteId: string) {
       subject: schema.mailLog.subject,
       ok: schema.mailLog.ok,
       error: schema.mailLog.error,
+      sentFolder: schema.mailLog.sentFolder,
+      sentFolderError: schema.mailLog.sentFolderError,
       attachments: schema.mailLog.attachments,
       createdAt: schema.mailLog.createdAt,
     })

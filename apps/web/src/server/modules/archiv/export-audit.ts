@@ -32,7 +32,8 @@ const FUER_STEUERBERATUNG = new Set([
   ...["bank_neutralizations", "bank_opening_balances", "bank_statement_cancellations", "bank_statement_transactions", "bank_statements"],
   ...["bank_transactions", "betriebe", "cash_entries", "cash_entry_files", "company", "contact_notes", "contact_versions", "contacts", "cost_centers"],
   ...["datev_bookings", "datev_personenkonten", "document_amounts", "document_cancellations", "document_settlements", "document_splits", "documents"],
-  ...["dunnings", "exchange_rates", "input_tax_adjustments", "invoice_post_attachments", "invoice_settlements", "invoices", "journal_entries"],
+  ...["dunnings", "exchange_rates", "input_tax_adjustments", "invoice_post_attachments", "invoice_settlements", "invoice_withdrawals", "invoices"],
+  ...["journal_entries"],
   ...["journal_umstellung", "kleinunternehmer_changes", "own_accounts", "pauschalen", "reserved_ledger_accounts", "seal_formats", "seals"],
   ...["vat_extensions", "vat_frequencies", "vat_items_since", "vat_return_filings", "vat_returns", "write_offs", "year_closings", "zm_filings"],
 ]);
@@ -71,7 +72,7 @@ const yearOfAudit = (year: number) => sql`${schema.auditLog.at} >= ${berlinStart
  * bleibt jede Zeile mit ihrer Ketten-Nr. stehen; Werte fehlen, wo sie nicht für sie bestimmt sind, und die Hashes ganz: An
  * ihnen ließe sich ein fehlender Wert durch Probieren bestätigen.
  */
-export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): AsyncGenerator<Uint8Array> {
+export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber", kennungen?: Set<string>): AsyncGenerator<Uint8Array> {
   yield encoder.encode(
     BOM +
       csvLine([
@@ -99,6 +100,7 @@ export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): A
       .orderBy(asc(schema.auditLog.seq))
       .limit(1000);
     if (rows.length === 0) return;
+    for (const row of rows) if (row.actor) kennungen?.add(row.actor);
     yield encoder.encode(
       rows
         .map((r) =>

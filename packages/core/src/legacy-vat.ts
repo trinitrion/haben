@@ -1,5 +1,7 @@
 import { taxOf, type BasisPoints, type Cents } from "./money.ts";
+import type { InvoiceTotals } from "./invoice.ts";
 import { paidTaxShares, type Versteuerung } from "./posting.ts";
+import { ohneSteueranteile, settlementTaxShares, type TaxShare } from "./steueranteile.ts";
 
 /** Ein Beleg aus der Altbuchhaltung (Lexoffice), Beträge in Cent, Gutschriften negativ */
 export interface LegacyVatVoucher {
@@ -9,7 +11,11 @@ export interface LegacyVatVoucher {
   tax: Cents;
   gross: Cents;
   taxes: { rate: BasisPoints; net: Cents; tax: Cents }[];
-  /** Zahlungen mit Datum; nur für die Ist-Versteuerung gebraucht */
+  /** Verrechnung der Rechnung mit einer Gutschrift (Lexware Office, #4519): Tag und Steueranteile der Gutschrift, positiv */
+  credited?: { date: string; shares: TaxShare[] };
+  /** Anzahlung vor der Leistung: zählt auch bei Soll nach den Zahlungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG) */
+  advance?: boolean;
+  /** Zahlungen mit Datum; nur für die Ist-Versteuerung und Anzahlungen gebraucht */
   payments: { date: string; amount: Cents }[];
   /**
    * Minderungen des Entgelts ohne Zahlung (Skonto, sonstige Differenz), brutto mit dem Vorzeichen des Belegs: berichtigen die
@@ -26,6 +32,8 @@ export interface LegacyVatVoucher {
    * fehlt (Steuerarten nicht abgerufen, Kategorie unbekannt).
    */
   vatFields?: LegacyVatFields | null;
+  /** Einfuhrumsatzsteuer einer Ausgabe (Lexware Office, legacy-einfuhr.ts); steht ohne Steuer im Netto */
+  importVat?: Cents;
 }
 
 /** Kennzahlen einer eigenen Steuerart: Bemessungsgrundlage, Steuer (oft Steuer und Vorsteuer, z. B. Kz 47 und 67) und Satz */
@@ -72,6 +80,8 @@ export interface LegacyVatMonth {
   kz89: Cents;
   kz93: Cents;
   kz61: Cents;
+  /** Entstandene Einfuhrumsatzsteuer */
+  kz62: Cents;
   /** Ausgaben mit eigener Steuerart, § 13b oder innergemeinschaftlichem Erwerb, deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat: netto, nur zur Information */
   otherPurchases: Cents;
 }
@@ -178,13 +188,14 @@ function emptyMonth(month: string): LegacyVatMonth {
     kz89: 0,
     kz93: 0,
     kz61: 0,
+    kz62: 0,
     otherPurchases: 0,
   };
 }
 
 /**
  * Umsatzsteuer je Monat aus den Lexoffice-Belegen, zum Abgleich mit den übermittelten Voranmeldungen.
- * Einnahmen: Soll nach Belegdatum, Ist anteilig nach Zahlungsdatum. Vorsteuer nach Belegdatum.
+ * Einnahmen: Soll nach Belegdatum, Ist und Anzahlungen anteilig nach Zahlungsdatum. Vorsteuer nach Belegdatum.
  * Die Steuerart des Belegs entscheidet über die Kennzahl (siehe TAX_TYPES), eine eigene Steuerart aus sevDesk über die
  * Kennzahlen, die sie nennt. Bei Bezügen mit Steuerkennzahl (§ 13b, innergemeinschaftlicher Erwerb) rechnet Haben die Steuer
  * je Beleg aus Netto und Satz der Steuerart, wie sevDesk; die Steuer im Beleg zählt dann nicht als Vorsteuer Kz 66.
@@ -224,7 +235,10 @@ export function legacyVatByMonth(vouchers: LegacyVatVoucher[], versteuerung: Ver
     };
     const reductions = (voucher.reductions ?? []).map((r) => ({ date: r.date, shares: paidTaxShares(totals, -r.amount) }));
     if (voucher.direction === "ausgabe") {
-      addPurchase(at(voucher.date), voucher);
+      const month = at(voucher.date);
+      addPurchase(month, voucher);
+      // Nicht in addPurchase: Eine Minderung des Entgelts ändert die Steuer an den Zoll nicht
+      month.kz62 += voucher.importVat ?? 0;
       for (const r of reductions) {
         const net = r.shares.reduce((s, x) => s + x.base, 0);
         addPurchase(at(r.date), { ...voucher, net, tax: r.shares.reduce((s, x) => s + x.tax, 0) });
@@ -232,7 +246,7 @@ export function legacyVatByMonth(vouchers: LegacyVatVoucher[], versteuerung: Ver
       continue;
     }
     const { bucket, byVoucherDate } = voucher.vatFields === undefined ? classify(voucher.taxType, voucher.taxSubType) : classifyCustom(voucher.vatFields);
-    if (versteuerung === "soll" || byVoucherDate) {
+    if ((versteuerung === "soll" && !voucher.advance) || byVoucherDate) {
       addRevenue(
         voucher.date,
         bucket,
@@ -241,11 +255,32 @@ export function legacyVatByMonth(vouchers: LegacyVatVoucher[], versteuerung: Ver
       for (const r of reductions) addRevenue(r.date, bucket, r.shares);
       continue;
     }
-    for (const payment of voucher.payments) {
-      addRevenue(payment.date, bucket, paidTaxShares(totals, payment.amount));
-    }
+    for (const received of receivedShares(totals, voucher.payments, voucher.credited)) addRevenue(received.date, bucket, received.shares);
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/**
+ * Anteile der Zahlungen bei Ist-Versteuerung und Anzahlungen. Nach einer Verrechnung mit einer Gutschrift verteilen sie sich auf
+ * die Steuersätze, die übrig bleiben; was davor bezahlt war, wird am Tag der Verrechnung berichtigt (§ 17 Abs. 1 Satz 8 UStG). War
+ * da schon mehr bezahlt, als übrig bleibt, ist offen, was erstattet wird: Dann bleibt es bei den Steuersätzen der Rechnung.
+ */
+function receivedShares(totals: InvoiceTotals, payments: LegacyVatVoucher["payments"], credited: LegacyVatVoucher["credited"]) {
+  const byInvoice = (list: typeof payments) => list.map((p) => ({ date: p.date, shares: paidTaxShares(totals, p.amount) }));
+  if (!credited) return byInvoice(payments);
+  const rest = ohneSteueranteile(totals, credited.shares);
+  const before = payments.filter((p) => p.date < credited.date);
+  const paidBefore = before.reduce((sum, p) => sum + p.amount, 0);
+  if (rest.gross <= 0 || paidBefore > rest.gross) return byInvoice(payments);
+  const recorded = byInvoice(before);
+  const recordedShares = recorded.flatMap((r) => r.shares);
+  const correction = { date: credited.date, shares: settlementTaxShares(rest, paidBefore, recordedShares, 0) };
+  return [
+    ...recorded,
+    // Ohne Unterschied keine Zeile, sonst stünde der Monat leer im Abgleich
+    ...(correction.shares.some((s) => s.base !== 0 || s.tax !== 0) ? [correction] : []),
+    ...payments.filter((p) => p.date >= credited.date).map((p) => ({ date: p.date, shares: paidTaxShares(rest, p.amount) })),
+  ];
 }
 
 /** Ausgabe nach Belegdatum: Vorsteuer Kz 66, bei eigener Steuerart die Kennzahlen, die sie nennt */

@@ -34,6 +34,7 @@ const STEUERBERATUNG_LIEST = [
   "belegseiten.ts:getBelegSeitentext",
   "belegseiten.ts:sucheImBeleg",
   "e-rechnung.ts:getBelegERechnung",
+  "buchungsregeln.ts:getBuchungsregeln",
   "eigene-konten.ts:getOwnAccounts",
   "invoices.ts:getInvoiceSettlements",
   "journal.ts:getJournal",
@@ -303,6 +304,17 @@ describe("Server Functions", () => {
     expect(ids("verkaufMiddleware")).toEqual([...VERTRIEB].sort());
     expect(ids("verkaufLesenMiddleware")).toEqual([...VERKAUF_LESEN].sort());
     for (const id of VERKAUF_LESEN) expect(fns.find((fn) => fn.id === id)?.method, id).toBe("GET");
+  });
+
+  it("Plan-Bearbeitung, Live-Vorschau und Neu-Vorbelegen bleiben ausdrücklich Inhaber-only", () => {
+    for (const name of ["updateBwaPlanMonat", "updateBwaPlanRegler", "previewBwaPlanNeuVorbelegung", "saveBwaPlanNeuVorbelegung"]) {
+      const id = `bwa-plan.ts:${name}`;
+      expect(
+        fns.find((fn) => fn.id === id),
+        id,
+      ).toMatchObject({ method: "POST", middleware: ["authMiddleware"] });
+      expect(STEUERBERATUNG_LIEST).not.toContain(id);
+    }
   });
 
   it("die Steuerberatung erreicht nur die geprüften lesenden Funktionen", () => {

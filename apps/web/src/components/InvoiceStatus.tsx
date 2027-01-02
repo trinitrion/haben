@@ -14,6 +14,10 @@ export interface InvoiceStatusFacts {
   settledOn?: string | null;
   /** Nummer des Stornos, das die Rechnung aufhebt */
   cancelledBy?: string | null;
+  /** Übernahme aus dem Fremdsystem zurückgenommen (#3969); `listStatus` ist dann „storniert“ */
+  withdrawn?: boolean;
+  /** Nummer der Korrektur, die den Rest aufgehoben hat (#4612) */
+  aufgehobenDurch?: string | null;
   /** Bei Storno und Korrektur: Nummer der Rechnung, die sie betreffen */
   correctsNumber?: string | null;
   /** Ratenzahlung (#4065): Stand jeder Rate; `dueDate` ist dann der Termin der ersten offenen */
@@ -29,6 +33,7 @@ const LOOK: Record<InvoiceListStatus, StatusLook> = {
   // Geld steht aus und die Frist ist vorbei: der eine Zustand der Liste, der herausspringen soll
   ueberfaellig: { text: "Überfällig", tone: "warn", emphasis: "urgent" },
   storniert: { text: "Storniert", tone: "danger" },
+  aufgehoben: { text: "Aufgehoben", tone: "danger" },
   storno: { text: "Storno" },
   korrektur: { text: "Korrektur" },
 };
@@ -67,6 +72,8 @@ export function invoiceStatusDetail(i: InvoiceStatusFacts): string | null {
       return "als Forderungsausfall";
     case "storniert":
       return i.cancelledBy ? `durch ${i.cancelledBy}` : null;
+    case "aufgehoben":
+      return i.aufgehobenDurch ? `durch ${i.aufgehobenDurch}` : null;
     case "storno":
     case "korrektur":
       return i.correctsNumber ? `zu ${i.correctsNumber}` : null;
@@ -74,7 +81,8 @@ export function invoiceStatusDetail(i: InvoiceStatusFacts): string | null {
 }
 
 export function InvoiceStatus({ invoice }: { invoice: InvoiceStatusFacts }) {
-  const { text, ...look } = LOOK[invoice.listStatus];
+  // Es gibt keine Stornorechnung, deshalb ein eigenes Wort
+  const { text, ...look } = invoice.withdrawn ? { ...LOOK.storniert, text: "Zurückgenommen" } : LOOK[invoice.listStatus];
   return (
     <Status {...look} detail={invoiceStatusDetail(invoice)}>
       {text}

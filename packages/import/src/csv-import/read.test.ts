@@ -35,6 +35,11 @@ describe("readCsvTable", () => {
     expect(result).toEqual({ ok: false, error: expect.stringContaining("Windows-1252") });
   });
 
+  it.each(["auto", "utf-8"] as const)("lehnt eine Datei ab, die mitten in einem Umlaut aufhört (%s)", (encoding) => {
+    const result = readCsvTable(utf8("Name;Ort\nÄrztehaus;Kö").slice(0, -1), { encoding, delimiter: "auto" });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("mitten in einem Zeichen auf") });
+  });
+
   it("nimmt die gewählte Kodierung und das gewählte Trennzeichen", () => {
     const result = readCsvTable(new Uint8Array([0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72, 0x0a]), {
       encoding: "windows-1252",
@@ -47,6 +52,11 @@ describe("readCsvTable", () => {
     const result = readCsvTable(utf8('Name;Ort\n\nA;B\n"C\nD";E\nF;G\n'), auto);
     expect(result.ok && result.table.rows.map((r) => r.line)).toEqual([3, 4, 5]);
     expect(result.ok && result.table.rows[1]!.cells[0]).toBe("C\nD");
+  });
+
+  it("lehnt eine Datei ab, die kein Text ist, etwa eine Excel-Datei mit der Endung .csv", () => {
+    const workbook = new TextEncoder().encode("PK\u0003\u0004\u0014\0\u0006\0;Name\nA;B");
+    expect(readCsvTable(workbook, { encoding: "auto", delimiter: "auto" })).toEqual({ ok: false, error: expect.stringContaining("keine Textdatei") });
   });
 
   it("meldet leere Dateien, eine Kopfzeile ohne Daten und zu viele Zeilen", () => {

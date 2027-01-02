@@ -13,6 +13,7 @@ import {
   DAUERBELEG_AKTIONEN,
   dauerbelegKuendigungAbhaken,
   dauerbelegKuendigungOeffnen,
+  dauerbelegZurRechnungNichtVorschlagen,
   dauerbelegInputSchema,
   deleteDauerbeleg,
   getDauerbeleg,
@@ -30,11 +31,12 @@ import { dauerbelegNichtVorschlagen } from "../modules/bank/index.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
 import { sha256Of } from "../storage.ts";
 import { today } from "../today.ts";
 import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
 import { categoryOptions } from "./category-options.ts";
-import { detailId } from "./schemas.ts";
+import { detailId, voranmeldungenSchema } from "./schemas.ts";
 
 async function formContext() {
   const [company, suppliers, kostenstellen, { accounts: ownAccounts }] = await Promise.all([
@@ -82,6 +84,15 @@ export const dismissDauerbelegVorschlag = createServerFn({ method: "POST" })
   .validator(z.object({ transactionId: z.uuid() }))
   .handler(async ({ data, context }) => {
     await dauerbelegNichtVorschlagen(context.user.id, data.transactionId);
+    return { ok: true };
+  });
+
+/** „Nicht mehr vorschlagen“ an einer wiederkehrenden Rechnung (#4479): gilt für ihren Lieferanten */
+export const dismissDauerbelegZurRechnung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(detailId)
+  .handler(async ({ data, context }) => {
+    await dauerbelegZurRechnungNichtVorschlagen(context.user.id, data);
     return { ok: true };
   });
 
@@ -212,8 +223,10 @@ export const runDauerbelegeNow = createServerFn({ method: "POST" })
 /** Bankabgleich: Beleg aus einem Dauerbeleg buchen und dem Umsatz zuordnen */
 export const bookAndAllocateDauerbelegFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(bookAndAllocateSchema)
-  .handler(async ({ data, context }) => {
-    await bookAndAllocateDauerbeleg(context.user.id, data);
-    return { ok: true };
-  });
+  .validator(bookAndAllocateSchema.and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookAndAllocateDauerbeleg(context.user.id, data);
+      return { ok: true };
+    }),
+  );

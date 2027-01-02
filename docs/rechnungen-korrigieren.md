@@ -8,6 +8,8 @@ description: >-
 
 Eine festgeschriebene [Rechnung](rechnungen.md) änderst du nicht, du stellst auf ihrer Detailseite einen neuen Beleg aus.
 
+Hast du eine Rechnung aus einem anderen Programm nur [falsch übernommen](rechnungen-fremdsystem.md#falsch-übernommen), nimmst du die Übernahme zurück.
+
 Bekommst du einen Rest nicht mehr, [buchst du ihn aus](rechnungen-ausbuchen.md). Eine offene Korrektur kannst du [ohne Zahlung verrechnen](rechnungen-verrechnen.md).
 
 ## Storno und Rechnungskorrektur
@@ -31,7 +33,7 @@ Die Stornorechnung hat die umgekehrten Vorzeichen. Festgeschriebene Korrekturen 
 ### Bedingungen der Korrektur
 
 - Der Betrag bleibt negativ.
-- Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno.
+- Die Korrekturen zusammen dürfen eine unbezahlte Rechnung nicht ganz aufheben, dafür nimmst du das Storno. Für Korrekturen aus einem Fremdsystem gilt [eine Ausnahme](rechnungen-fremdsystem-storno.md#korrektur-die-den-rest-aufhebt).
 - Bei einer Schlussrechnung darfst du eine Korrektur über den gesamten Rest festschreiben. Die Abzüge bleiben auf der ursprünglichen Rechnung.
 - Ist ein Teil [ausgebucht](rechnungen-ausbuchen.md), mindern Korrekturen die Rechnung höchstens bis auf diesen Teil. Für mehr hebst du zuerst die Ausbuchung auf.
 - Nicht bei einer Rechnung mit [Kaution](rechnungen-positionen.md#kaution).

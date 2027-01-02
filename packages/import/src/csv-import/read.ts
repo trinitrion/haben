@@ -1,4 +1,5 @@
 import { isBlankRow, parseCsv } from "../csv.ts";
+import { decodeUtf8, HALF_CHARACTER } from "../decode.ts";
 
 /**
  * CSV-Datei für den Import von Kontakten, Artikeln und Anlagen lesen: Kodierung und Trennzeichen erkennen, Kopfzeile
@@ -21,7 +22,7 @@ export const CSV_ENCODING_LABEL: Record<CsvEncoding, string> = {
 
 export const CSV_DELIMITER_LABEL: Record<CsvDelimiter, string> = { ";": "Semikolon", ",": "Komma", "\t": "Tabulator" };
 
-/** Mehr Zeilen braucht kein Kontakt- oder Artikelbestand eines Freiberuflers; schützt den Server vor Riesendateien */
+/** Mehr Zeilen braucht kein Kontakt- oder Artikelbestand eines Freiberuflers und kein Jahr im Fahrtenbuch; schützt den Server vor Riesendateien */
 export const MAX_IMPORT_ROWS = 5000;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
@@ -47,13 +48,18 @@ export function decodeCsvBytes(bytes: Uint8Array, choice: CsvEncodingChoice): { 
   if (b0 === 0xff && b1 === 0xfe) return { text: new TextDecoder("utf-16le").decode(bytes.subarray(2)), encoding: "utf-16" };
   if (b0 === 0xfe && b1 === 0xff) return { text: new TextDecoder("utf-16be").decode(bytes.subarray(2)), encoding: "utf-16" };
   if (choice === "windows-1252") return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
-  try {
-    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf-8" };
-  } catch {
-    if (choice === "utf-8") return { error: "Die Datei ist kein gültiges UTF-8. Wähle als Kodierung Windows-1252." };
-    // Excel unter Windows speichert „CSV (Trennzeichen-getrennt)“ in Windows-1252
-    return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
-  }
+  const text = decodeUtf8(bytes);
+  if (text !== null) return { text, encoding: "utf-8" };
+  if (choice === "utf-8") return { error: "Die Datei ist kein gültiges UTF-8. Wähle als Kodierung Windows-1252." };
+  // Excel unter Windows speichert „CSV (Trennzeichen-getrennt)“ in Windows-1252
+  return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
+}
+
+/** Wie `decodeCsvBytes`, nimmt aber keine Datei an, die mitten in einem Zeichen aufhört: Ihre letzte Zeile ist abgebrochen (#4420) */
+export function decodeWholeCsv(bytes: Uint8Array, choice: CsvEncodingChoice): ReturnType<typeof decodeCsvBytes> {
+  const decoded = decodeCsvBytes(bytes, choice);
+  if ("error" in decoded || !decoded.text.endsWith(HALF_CHARACTER)) return decoded;
+  return { error: "Die Datei hört mitten in einem Zeichen auf. Vermutlich wurde sie nicht vollständig heruntergeladen; lade sie noch einmal herunter." };
 }
 
 /**
@@ -78,8 +84,10 @@ export function detectDelimiter(text: string): CsvDelimiter {
 export function readCsvTable(bytes: Uint8Array, options: { encoding: CsvEncodingChoice; delimiter: CsvDelimiterChoice }): CsvReadResult {
   if (bytes.length === 0) return { ok: false, error: "Die Datei ist leer." };
   if (bytes.length > MAX_IMPORT_BYTES) return { ok: false, error: "Die Datei ist größer als 5 MB." };
-  const decoded = decodeCsvBytes(bytes, options.encoding);
+  const decoded = decodeWholeCsv(bytes, options.encoding);
   if ("error" in decoded) return { ok: false, error: decoded.error };
+  // Eine Excel-Datei mit der Endung .csv; ihre NUL-Zeichen nähme auch PostgreSQL nicht an
+  if (decoded.text.includes("\0")) return { ok: false, error: "Das ist keine Textdatei. Speichere eine Tabelle aus Excel oder Numbers zuerst als CSV." };
   const delimiter = options.delimiter === "auto" ? detectDelimiter(decoded.text) : options.delimiter;
   const records = parseCsv(decoded.text, delimiter).map((cells, i) => ({ line: i + 1, cells }));
   const [head, ...rest] = records.filter((r) => !isBlankRow(r.cells));

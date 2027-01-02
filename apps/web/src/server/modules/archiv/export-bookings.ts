@@ -10,7 +10,7 @@ import { today } from "../../today.ts";
 import { loadFile } from "../../storage.ts";
 import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
-import { groupBy } from "./group-by.ts";
+import { groupBy } from "../../../lib/group-by.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 
@@ -71,9 +71,9 @@ export async function* bookingFiles(year: number, gbr: boolean, problems: string
 }
 
 /** Ein Bericht, der sich nicht setzen lässt, hält das Archiv nicht auf: Kassenzeilen stehen auch in kassenbuch.csv, Zählungen im Änderungsprotokoll */
-function* cashPdf(path: string, title: string, pdf: () => Uint8Array, problems: string[]): Generator<ArchiveFile> {
+async function* cashPdf(path: string, title: string, pdf: () => Promise<Uint8Array>, problems: string[]): AsyncGenerator<ArchiveFile> {
   try {
-    yield { path, content: pdf(), compress: false };
+    yield { path, content: await pdf(), compress: false };
   } catch (error) {
     problems.push(`${title}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
   }
